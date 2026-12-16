@@ -1,0 +1,35 @@
+LokaStudio - paket logo untuk web
+
+ISI
+- public/favicon.ico                    : ikon tab browser (16, 32, 48 px)
+- public/images/logo.png                : logo utama transparan (navbar, beranda, login, panel admin)
+- public/images/favicon-32.png          : favicon PNG 32 px
+- public/images/apple-touch-icon.png    : ikon iPhone/iPad (180 px, latar putih)
+- public/images/icon-192.png, icon-512.png : ikon aplikasi (latar putih)
+- public/images/og-image.png            : gambar pratinjau saat tautan dibagikan (1200 x 630)
+- resources/views/...                   : layout, beranda, login, daftar yang sudah memakai logo
+- untuk-poster/logo-transparan.png      : logo tanpa latar untuk poster dan XBanner (jangan dimasukkan ke project)
+
+PERHATIAN
+- File di resources/views AKAN MENIMPA file dengan nama sama dari paket auth.
+  Kalau lo belum mengubah file-file itu sendiri, aman. Kalau sudah, simpan dulu salinannya.
+- public/favicon.ico bawaan Laravel akan tertimpa (memang itu tujuannya).
+
+CARA PASANG
+1. Ekstrak zip ke C:\laragon\www\lokastudio (pilih timpa/replace).
+2. Buka http://lokastudio.test, tekan Ctrl + F5.
+   Favicon kadang tertahan cache browser; tutup tab lalu buka lagi.
+
+PANEL ADMIN (FILAMENT) - lakukan manual
+Buka app/Providers/Filament/AdminPanelProvider.php. Di rantai method panel(), tambahkan:
+
+    ->brandName('LokaStudio')
+    ->brandLogo(asset('images/logo.png'))
+    ->brandLogoHeight('3rem')
+    ->favicon(asset('images/favicon-32.png'))
+
+Lalu ubah warna utama. Cari baris 'primary' => Color::Amber (atau warna lain) dan jadikan:
+
+    'primary' => Color::Blue,
+
+Setelah itu git add ., git commit, git push seperti biasa. Folder public/images tidak diabaikan Git.
