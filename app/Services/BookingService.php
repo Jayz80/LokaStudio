@@ -83,14 +83,36 @@ class BookingService
         });
     }
 
+    /**
+     * Belum dibayar: langsung batal. Sudah dibayar: boleh selama jadwal belum mulai,
+     * pengembalian dana diurus manual antara penyewa dan penyedia.
+     */
     public function batalkanPenyewa(Booking $booking): void
     {
         $booking->segarkan();
-        if ($booking->status !== 'menunggu_bayar') {
-            throw new BookingException('Pesanan ini sudah tidak bisa dibatalkan.');
-        }
 
-        $booking->update(['status' => 'dibatalkan', 'cancelled_by' => 'penyewa']);
+        DB::transaction(function () use ($booking) {
+            $b = Booking::whereKey($booking->id)->lockForUpdate()->first();
+            $lunas = $b->status === 'dikonfirmasi';
+
+            if ($b->status !== 'menunggu_bayar' && ! ($lunas && $b->start_at->isFuture())) {
+                throw new BookingException('Pesanan ini sudah tidak bisa dibatalkan.');
+            }
+
+            $b->update(['status' => 'dibatalkan', 'cancelled_by' => 'penyewa']);
+
+            if ($lunas) {
+                $b->loadMissing('studio', 'user');
+                foreach ([
+                    $b->studio->owner_id => $b->user->name . ' membatalkan ' . $b->code . '. Urus pengembalian dana dengan penyewa.',
+                    $b->user_id => 'Pesanan ' . $b->code . ' dibatalkan. Hubungi penyedia untuk pengembalian dana.',
+                ] as $userId => $isi) {
+                    AppNotification::create(['user_id' => $userId, 'title' => 'Pesanan dibatalkan', 'body' => $isi, 'link' => route('pesanan.show', $b, false)]);
+                }
+            }
+        });
+
+        $booking->refresh();
     }
 
     /**

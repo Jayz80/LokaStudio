@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MyStudioController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudioController;
 use App\Http\Controllers\UploadController;
@@ -41,6 +42,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/pesanan/{booking}/status', [BookingController::class, 'status'])->name('pesanan.status');
     Route::post('/pesanan/{booking}/batal', [BookingController::class, 'batal'])->name('pesanan.batal');
     Route::post('/pesanan/{booking}/bayar-demo', [BookingController::class, 'bayarDemo'])->name('pesanan.bayar-demo');
+
+    Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifikasi.index');
 
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profil.edit');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profil.update');

@@ -31,6 +31,7 @@
                         <div class="sep"></div>
                         <a href="{{ route('pesanan.index') }}" role="menuitem"><x-ico name="ticket"/> Pesanan saya</a>
                         <a href="{{ route('studio-saya.index') }}" role="menuitem"><x-ico name="store"/> Studio saya</a>
+                        <a href="{{ route('notifikasi.index') }}" role="menuitem"><x-ico name="info"/> Notifikasi @php $baru = \App\Models\AppNotification::where('user_id', $u->id)->whereNull('read_at')->count(); @endphp @if ($baru)<span class="badge badge-promo">{{ $baru }}</span>@endif</a>
                         <a href="{{ route('profil.edit') }}" role="menuitem"><x-ico name="user"/> Profil</a>
                         @if ($u->isAdmin())
                             <a href="{{ url('/admin') }}" role="menuitem"><x-ico name="shield"/> Panel admin</a>

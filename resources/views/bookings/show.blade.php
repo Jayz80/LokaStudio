@@ -95,6 +95,12 @@
                 </div>
                 @if ($sebagaiPenyewa)
                     <a class="btn btn-primary btn-block" target="_blank" rel="noopener" href="https://wa.me/{{ $wa }}?text={{ rawurlencode('Halo, saya pemesan ' . $booking->code . ' di LokaStudio.') }}"><x-ico name="chat"/> Hubungi penyedia lewat WhatsApp</a>
+                    @if ($booking->start_at->isFuture())
+                        <form method="POST" action="{{ route('pesanan.batal', $booking) }}" data-confirm="Jadwal akan dilepas. Pengembalian dana diurus langsung dengan penyedia. {{ $s->cancellation_policy }}" data-confirm-label="Batalkan pesanan">
+                            @csrf
+                            <button class="btn btn-danger btn-block" type="submit">Batalkan pesanan</button>
+                        </form>
+                    @endif
                 @endif
             @elseif ($booking->status === 'selesai')
                 <div class="state is-ok"><x-ico name="check" class="ico-lg"/><div><h3>Pesanan selesai</h3><p>Terima kasih sudah memakai LokaStudio.</p></div></div>

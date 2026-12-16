@@ -380,4 +380,19 @@ class LokaStudioTest extends TestCase
     {
         $this->get('/tidak-ada')->assertNotFound()->assertSee('Halaman tidak ditemukan');
     }
+
+    public function test_batal_pesanan_lunas_melepas_jadwal_dan_memberi_notifikasi(): void
+    {
+        $s = $this->studio();
+        $u = User::factory()->create();
+        $svc = app(BookingService::class);
+        $bk = $svc->buat($u, $s, $this->besok(), 10, 12);
+        $svc->tandaiLunas($bk);
+
+        $this->actingAs($u)->post(route('pesanan.batal', $bk))->assertSessionHas('status');
+        $this->assertSame('dibatalkan', $bk->fresh()->status);
+        $this->assertFalse($s->fresh()->hasConflict($bk->start_at, $bk->end_at));
+        $this->assertDatabaseHas('notifications', ['user_id' => $s->owner_id, 'title' => 'Pesanan dibatalkan']);
+        $this->get('/notifikasi')->assertOk()->assertSee('Pesanan dibatalkan');
+    }
 }
