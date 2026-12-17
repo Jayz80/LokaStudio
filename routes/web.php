@@ -6,7 +6,6 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MyStudioController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\SetupController;
 use App\Http\Controllers\StudioController;
 use App\Http\Controllers\UploadController;
 use Illuminate\Support\Facades\Route;
@@ -17,8 +16,6 @@ Route::get('/studio', [StudioController::class, 'index'])->name('studio.index');
 Route::get('/studio/{studio}', [StudioController::class, 'show'])->whereNumber('studio')->name('studio.show');
 Route::get('/studio/{studio}/jadwal', [StudioController::class, 'jadwal'])->whereNumber('studio')->name('studio.jadwal');
 Route::get('/studio/{studio}/harga', [StudioController::class, 'harga'])->whereNumber('studio')->name('studio.harga');
-
-Route::get('/setup/{token}/{aksi?}', [SetupController::class, 'jalankan'])->name('setup');
 
 Route::get('/uploads/{path}', [UploadController::class, 'show'])->where('path', '.*')->name('uploads');
 

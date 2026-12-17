@@ -11,9 +11,6 @@ return [
     // simulasi: tombol "Simulasikan pembayaran" tersedia. midtrans: QRIS asli lewat Midtrans.
     'payment_mode' => env('LOKASTUDIO_PAYMENT', 'simulasi'),
 
-    // Kunci halaman setup sementara (/setup/KUNCI/migrate). Kosongkan setelah selesai dipakai.
-    'setup_token' => env('SETUP_TOKEN'),
-
     // Berapa hari ke depan jadwal boleh dipesan.
     'horizon_days' => 60,
 
