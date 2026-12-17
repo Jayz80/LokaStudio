@@ -8,19 +8,34 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->string('phone')->nullable();
-            $table->string('city')->nullable();
-            $table->string('avatar_path')->nullable();
-            $table->string('role')->default('user');
-            $table->boolean('is_blocked')->default(false);
-        });
+        $columns = [
+            'phone' => fn (Blueprint $table) => $table->string('phone')->nullable(),
+            'city' => fn (Blueprint $table) => $table->string('city')->nullable(),
+            'avatar_path' => fn (Blueprint $table) => $table->string('avatar_path')->nullable(),
+            'role' => fn (Blueprint $table) => $table->string('role')->default('user'),
+            'is_blocked' => fn (Blueprint $table) => $table->boolean('is_blocked')->default(false),
+        ];
+
+        foreach ($columns as $column => $addColumn) {
+            if (!Schema::hasColumn('users', $column)) {
+                Schema::table('users', function (Blueprint $table) use ($addColumn) {
+                    $addColumn($table);
+                });
+            }
+        }
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['phone', 'city', 'avatar_path', 'role', 'is_blocked']);
-        });
+        $existingColumns = array_filter(
+            ['phone', 'city', 'avatar_path', 'role', 'is_blocked'],
+            fn (string $column) => Schema::hasColumn('users', $column)
+        );
+
+        if ($existingColumns !== []) {
+            Schema::table('users', function (Blueprint $table) use ($existingColumns) {
+                $table->dropColumn($existingColumns);
+            });
+        }
     }
 };
