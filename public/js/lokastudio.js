@@ -160,11 +160,23 @@
   });
 
   /* ---------- unggah foto ---------- */
+  // Pilihan sampul dipakai bersama blok foto lama dan foto baru:
+  // sampulBaru = urutan foto baru yang dijadikan sampul (null = tidak ada, sampul tetap foto lama).
+  var sampulBaru = null;
+  var segarkanLama = function () {};
+  var gambarBaru = function () {};
+  function fotoLamaAktif() { return $$('[data-existing] [data-thumb]:not(.is-marked)').length; }
+
   $$('[data-photos]').forEach(function (input) {
     var max = parseInt(input.dataset.max, 10) || 6;
     var box = input.closest('.field'), prev = $('[data-previews]', box), dz = input.closest('[data-dropzone]');
+    var inputSampul = input.form && $('[data-cover-new-input]', input.form);
     var dt = new DataTransfer();
-    function sisaTempat() { return max - $$('[data-existing] [data-thumb]:not(.is-marked)').length; }
+    function sisaTempat() { return max - fotoLamaAktif(); }
+    function sampulIni(i) {
+      if (sampulBaru !== null) { return sampulBaru === i; }
+      return fotoLamaAktif() === 0 && i === 0; // tanpa foto lama, foto baru pertama jadi sampul
+    }
     function tambah(list) {
       Array.prototype.forEach.call(list, function (f) {
         if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { return; }
@@ -175,6 +187,8 @@
       input.files = dt.files; gambar();
     }
     function gambar() {
+      if (sampulBaru !== null && sampulBaru >= dt.files.length) { sampulBaru = null; }
+      if (inputSampul) { inputSampul.value = sampulBaru === null ? '' : String(sampulBaru); }
       prev.innerHTML = '';
       Array.prototype.forEach.call(dt.files, function (f, i) {
         var d = document.createElement('div'); d.className = 'thumb';
@@ -184,9 +198,22 @@
         x.addEventListener('click', function () {
           var n = new DataTransfer();
           Array.prototype.forEach.call(dt.files, function (g, j) { if (j !== i) { n.items.add(g); } });
-          dt = n; input.files = dt.files; gambar();
+          if (sampulBaru !== null) { sampulBaru = (i === sampulBaru) ? null : (i < sampulBaru ? sampulBaru - 1 : sampulBaru); }
+          dt = n; input.files = dt.files; gambar(); segarkanLama();
         });
-        d.appendChild(im); d.appendChild(x); prev.appendChild(d);
+        d.appendChild(im); d.appendChild(x);
+        if (sampulIni(i)) {
+          var s = document.createElement('span'); s.className = 'badge badge-promo cover-tag'; s.textContent = 'Sampul'; d.appendChild(s);
+        } else {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'mk'; b.textContent = 'Jadikan sampul';
+          b.addEventListener('click', function () {
+            sampulBaru = i;
+            var lama = input.form && $('[data-cover-input]', input.form); if (lama) { lama.value = ''; }
+            gambar(); segarkanLama();
+          });
+          d.appendChild(b);
+        }
+        prev.appendChild(d);
       });
     }
     input.addEventListener('change', function () {
@@ -198,25 +225,45 @@
       ['dragleave', 'drop'].forEach(function (n) { dz.addEventListener(n, function (e) { e.preventDefault(); dz.classList.remove('is-over'); }); });
       dz.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) { tambah(e.dataTransfer.files); } });
     }
+    gambarBaru = gambar;
   });
+
   $$('[data-existing]').forEach(function (wrap) {
     var coverInput = $('[data-cover-input]', wrap.parentNode);
-    function setCover(id) {
-      if (coverInput) { coverInput.value = id; }
-      $$('[data-thumb]', wrap).forEach(function (t) {
+    // Tentukan sampul foto lama: pilihan eksplisit, kalau tidak ada atau ditandai hapus, foto aktif pertama.
+    function segarkan() {
+      var thumbs = $$('[data-thumb]', wrap), target = null;
+      if (sampulBaru === null) {
+        var pilih = coverInput ? coverInput.value : '';
+        thumbs.forEach(function (t) { if (!target && pilih && t.dataset.id === pilih && !t.classList.contains('is-marked')) { target = t; } });
+        thumbs.forEach(function (t) { if (!target && !t.classList.contains('is-marked')) { target = t; } });
+      }
+      thumbs.forEach(function (t) {
         var lama = $('.cover-tag, .mk', t); if (lama) { lama.remove(); }
-        if (t.dataset.id === String(id)) {
+        if (t.classList.contains('is-marked')) { return; }
+        if (t === target) {
           var s = document.createElement('span'); s.className = 'badge badge-promo cover-tag'; s.textContent = 'Sampul'; t.appendChild(s);
         } else {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'mk'; b.dataset.makeCover = t.dataset.id; b.textContent = 'Jadikan sampul'; t.appendChild(b);
         }
       });
     }
+    segarkanLama = segarkan;
     wrap.addEventListener('click', function (e) {
       var del = e.target.closest('[data-toggle-delete]');
-      if (del) { var t = del.closest('[data-thumb]'), c = $('[data-delete-check]', t); c.checked = !c.checked; t.classList.toggle('is-marked', c.checked); return; }
+      if (del) {
+        var t = del.closest('[data-thumb]'), c = $('[data-delete-check]', t);
+        c.checked = !c.checked; t.classList.toggle('is-marked', c.checked);
+        del.setAttribute('aria-pressed', c.checked ? 'true' : 'false');
+        del.title = c.checked ? 'Batalkan hapus' : 'Hapus foto';
+        segarkan(); gambarBaru();
+        return;
+      }
       var mk = e.target.closest('[data-make-cover]');
-      if (mk) { setCover(mk.dataset.makeCover); }
+      if (mk) {
+        if (coverInput) { coverInput.value = mk.dataset.makeCover; }
+        sampulBaru = null; segarkan(); gambarBaru();
+      }
     });
   });
 

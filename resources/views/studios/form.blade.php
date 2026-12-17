@@ -107,6 +107,7 @@
         <section class="form-card">
             <h2>Foto</h2>
             <p class="help" style="margin-top:-.6rem">Foto pertama jadi sampul. Maksimal {{ $maksFoto }} foto, masing-masing sampai 5 MB (JPG, PNG, atau WebP).</p>
+            <input type="hidden" name="sampul_baru" value="" data-cover-new-input>
 
             @if ($mode === 'edit' && $studio->photos->count())
                 <div class="field">
@@ -117,13 +118,13 @@
                             <div class="thumb" data-thumb data-id="{{ $foto->id }}">
                                 <img src="{{ $foto->url() }}" alt="Foto studio {{ $loop->iteration }}">
                                 <input type="checkbox" name="hapus_foto[]" value="{{ $foto->id }}" hidden data-delete-check>
-                                <button type="button" class="x" data-toggle-delete aria-label="Hapus foto {{ $loop->iteration }}"><x-ico name="trash" style="width:16px;height:16px"/></button>
+                                <button type="button" class="x" data-toggle-delete aria-pressed="false" title="Hapus foto" aria-label="Hapus foto {{ $loop->iteration }}"><x-ico name="trash" style="width:16px;height:16px"/></button>
                                 @if ($loop->first)<span class="badge badge-promo cover-tag" data-cover-tag>Sampul</span>
                                 @else<button type="button" class="mk" data-make-cover="{{ $foto->id }}">Jadikan sampul</button>@endif
                             </div>
                         @endforeach
                     </div>
-                    <p class="help">Foto yang diberi tanda hapus akan dibuang saat kamu menyimpan.</p>
+                    <p class="help">Tekan ikon sampah untuk menandai foto. Foto yang ditandai "Akan dihapus" baru dibuang saat kamu menyimpan. Tekan lagi untuk membatalkan.</p>
                 </div>
             @endif
 

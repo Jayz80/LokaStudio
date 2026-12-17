@@ -271,8 +271,11 @@ body.has-tabbar{padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom
 .thumb .cover-tag{position:absolute;left:6px;bottom:6px}
 .thumb .mk{position:absolute;left:6px;bottom:6px;min-height:28px;border:0;border-radius:var(--r-pill);background:rgba(255,255,255,.94);padding:0 .65rem;font-size:.75rem;font-weight:700;cursor:pointer}
 .thumb .mk:hover{background:var(--flash)}
+.thumb .x{z-index:2}
 .thumb.is-marked{outline:3px solid var(--bad);outline-offset:-3px}
 .thumb.is-marked img{opacity:.35}
+.thumb.is-marked .x{background:var(--bad)}
+.thumb.is-marked::after{content:"Akan dihapus";position:absolute;left:0;right:0;bottom:0;padding:.4rem;background:var(--bad);color:#fff;font-size:.75rem;font-weight:700;text-align:center;pointer-events:none}
 .map{height:300px;border-radius:14px;border:1px solid var(--line);overflow:hidden;background:var(--cobalt-soft);z-index:1}
 .map-tools{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.6rem}
 

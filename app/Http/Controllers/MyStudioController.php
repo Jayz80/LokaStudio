@@ -38,9 +38,8 @@ class MyStudioController extends Controller
             'status' => config('lokastudio.verify_studios') ? 'menunggu' : 'aktif',
         ]);
 
-        foreach ($r->file('fotos', []) as $i => $file) {
-            $studio->photos()->create(['path' => $upload->simpanFoto($file, 'studios/' . $studio->id), 'sort_order' => $i]);
-        }
+        $dibuat = $this->simpanFotoBaru($studio, $upload, $r->file('fotos', []), 0);
+        $this->terapkanSampulBaru($studio, $dibuat, $r->input('sampul_baru'));
 
         $pesan = $studio->status === 'aktif'
             ? 'Studio berhasil didaftarkan dan sudah tampil di LokaStudio.'
@@ -85,11 +84,10 @@ class MyStudioController extends Controller
         }
 
         $urutan = (int) $studio->photos()->max('sort_order') + 1;
-        foreach ($r->file('fotos', []) as $file) {
-            $studio->photos()->create(['path' => $upload->simpanFoto($file, 'studios/' . $studio->id), 'sort_order' => $urutan++]);
-        }
+        $dibuat = $this->simpanFotoBaru($studio, $upload, $r->file('fotos', []), $urutan);
 
-        if ($r->filled('sampul')) {
+        // Sampul: foto baru yang dipilih (urutan unggah) didahulukan, lalu foto lama yang dipilih.
+        if (! $this->terapkanSampulBaru($studio, $dibuat, $r->input('sampul_baru')) && $r->filled('sampul')) {
             $this->jadikanSampul($studio, (int) $r->input('sampul'));
         }
 
@@ -107,6 +105,32 @@ class MyStudioController extends Controller
         $studio->update(['status' => $studio->status === 'aktif' ? 'nonaktif' : 'aktif']);
 
         return back()->with('status', $studio->status === 'aktif' ? 'Studio diaktifkan kembali.' : 'Studio dinonaktifkan. Tidak akan tampil di pencarian.');
+    }
+
+    /** Simpan foto-foto baru berurutan dan kembalikan model-modelnya sesuai urutan unggah. */
+    private function simpanFotoBaru(Studio $studio, UploadService $upload, array $files, int $urutanAwal): array
+    {
+        $dibuat = [];
+        foreach ($files as $file) {
+            $dibuat[] = $studio->photos()->create([
+                'path' => $upload->simpanFoto($file, 'studios/' . $studio->id),
+                'sort_order' => $urutanAwal++,
+            ]);
+        }
+
+        return $dibuat;
+    }
+
+    /** Jadikan salah satu foto yang baru diunggah sebagai sampul. True jika pilihan valid dan diterapkan. */
+    private function terapkanSampulBaru(Studio $studio, array $dibuat, mixed $pilihan): bool
+    {
+        if (! is_scalar($pilihan) || ! ctype_digit((string) $pilihan) || ! isset($dibuat[(int) $pilihan])) {
+            return false;
+        }
+
+        $this->jadikanSampul($studio, $dibuat[(int) $pilihan]->id);
+
+        return true;
     }
 
     private function jadikanSampul(Studio $studio, int $fotoId): void

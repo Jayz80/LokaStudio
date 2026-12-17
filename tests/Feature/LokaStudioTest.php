@@ -395,4 +395,97 @@ class LokaStudioTest extends TestCase
         $this->assertDatabaseHas('notifications', ['user_id' => $s->owner_id, 'title' => 'Pesanan dibatalkan']);
         $this->get('/notifikasi')->assertOk()->assertSee('Pesanan dibatalkan');
     }
+
+    private function isiStudio(array $ganti = []): array
+    {
+        return array_merge([
+            'type' => 'ruangan', 'name' => 'Studio Foto', 'category_id' => Category::first()->id, 'description' => 'Deskripsi studio foto.',
+            'address' => 'Jl. Foto 3', 'city' => 'Depok', 'latitude' => -6.37, 'longitude' => 106.83,
+            'whatsapp' => '081234567890', 'price_hour' => 90000, 'open_hour' => 9, 'close_hour' => 21,
+            'facilities' => "AC\nWifi",
+        ], $ganti);
+    }
+
+    /** Lebar gambar tersimpan, dipakai untuk mengenali foto mana yang jadi sampul. */
+    private function lebarFoto($foto): int
+    {
+        return getimagesizefromstring(Storage::disk('uploads')->get($foto->path))[0];
+    }
+
+    public function test_foto_baru_bisa_dipilih_jadi_sampul_saat_mendaftar_dan_mengubah(): void
+    {
+        Storage::fake('uploads');
+        $u = User::factory()->create();
+
+        // Mendaftar: foto ketiga (lebar 130) dipilih jadi sampul.
+        $this->actingAs($u)->post('/studio-saya', $this->isiStudio([
+            'fotos' => [UploadedFile::fake()->image('a.jpg', 110, 80), UploadedFile::fake()->image('b.jpg', 120, 80), UploadedFile::fake()->image('c.jpg', 130, 80)],
+            'sampul_baru' => '2',
+        ]))->assertRedirect(route('studio-saya.index'));
+
+        $s = Studio::where('name', 'Studio Foto')->firstOrFail();
+        $this->assertSame(3, $s->photos()->count());
+        $this->assertSame([130, 110, 120], $s->photos()->get()->map(fn ($f) => $this->lebarFoto($f))->all());
+
+        // Mengubah: tambah dua foto baru, pilih yang kedua (lebar 150) jadi sampul.
+        $edit = $this->isiStudio();
+        $this->actingAs($u)->put('/studio-saya/' . $s->id, $edit + [
+            'fotos' => [UploadedFile::fake()->image('d.jpg', 140, 80), UploadedFile::fake()->image('e.jpg', 150, 80)],
+            'hapus_foto' => [$s->photos()->get()[1]->id],
+            'sampul_baru' => '1',
+        ])->assertRedirect(route('studio-saya.index'));
+
+        $lebar = $s->fresh()->photos()->get()->map(fn ($f) => $this->lebarFoto($f))->all();
+        $this->assertCount(4, $lebar);
+        $this->assertSame(150, $lebar[0]);
+    }
+
+    public function test_hapus_foto_lama_membuang_baris_dan_file_dan_sampul_lama_tetap_bisa_dipilih(): void
+    {
+        Storage::fake('uploads');
+        $u = User::factory()->create();
+        $this->actingAs($u)->post('/studio-saya', $this->isiStudio([
+            'fotos' => [UploadedFile::fake()->image('a.jpg', 110, 80), UploadedFile::fake()->image('b.jpg', 120, 80), UploadedFile::fake()->image('c.jpg', 130, 80)],
+        ]))->assertRedirect();
+        $s = Studio::where('name', 'Studio Foto')->firstOrFail();
+        [$f1, $f2, $f3] = $s->photos()->get()->all();
+
+        // Hapus foto pertama (sampul lama) dan pilih foto ketiga (lama) jadi sampul.
+        $this->actingAs($u)->put('/studio-saya/' . $s->id, $this->isiStudio() + [
+            'hapus_foto' => [$f1->id], 'sampul' => (string) $f3->id,
+        ])->assertRedirect();
+
+        $this->assertDatabaseMissing('studio_photos', ['id' => $f1->id]);
+        Storage::disk('uploads')->assertMissing($f1->path);
+        Storage::disk('uploads')->assertExists($f2->path);
+        $this->assertSame([$f3->id, $f2->id], $s->fresh()->photos()->pluck('id')->all());
+    }
+
+    public function test_pilihan_sampul_baru_yang_tidak_valid_diabaikan(): void
+    {
+        Storage::fake('uploads');
+        $u = User::factory()->create();
+        $this->actingAs($u)->post('/studio-saya', $this->isiStudio([
+            'fotos' => [UploadedFile::fake()->image('a.jpg', 110, 80), UploadedFile::fake()->image('b.jpg', 120, 80)],
+            'sampul_baru' => '99',
+        ]))->assertRedirect();
+        $s = Studio::where('name', 'Studio Foto')->firstOrFail();
+        $this->assertSame([110, 120], $s->photos()->get()->map(fn ($f) => $this->lebarFoto($f))->all());
+
+        foreach (['abc', '-1', '1.5', ['x']] as $ngawur) {
+            $this->actingAs($u)->put('/studio-saya/' . $s->id, $this->isiStudio() + ['sampul_baru' => $ngawur])->assertRedirect();
+        }
+        $this->assertSame([110, 120], $s->fresh()->photos()->get()->map(fn ($f) => $this->lebarFoto($f))->all());
+    }
+
+    public function test_form_foto_memuat_kolom_sampul_baru_dan_petunjuk_hapus(): void
+    {
+        $u = User::factory()->create();
+        $s = $this->studio(['owner' => $u]);
+        $s->photos()->create(['path' => 'demo/contoh.jpg', 'sort_order' => 0]);
+
+        $this->actingAs($u)->get('/studio-saya/baru')->assertOk()->assertSee('name="sampul_baru"', false);
+        $this->actingAs($u)->get('/studio-saya/' . $s->id . '/ubah')->assertOk()
+            ->assertSee('name="sampul_baru"', false)->assertSee('Akan dihapus', false);
+    }
 }
