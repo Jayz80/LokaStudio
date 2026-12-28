@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class UploadService
 {
@@ -24,10 +26,26 @@ class UploadService
             $ext = strtolower($file->getClientOriginalExtension());
             $ext = in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? $ext : 'jpg';
             $path = $folder . '/' . Str::random(20) . '.' . $ext;
-            $bytes = file_get_contents($file->getRealPath());
+            $realPath = $file->getRealPath();
+            $bytes = $realPath ? @file_get_contents($realPath) : false;
         }
 
-        Storage::disk('uploads')->put($path, $bytes);
+        if (! is_string($bytes) || $bytes === '') {
+            Log::warning('UploadService gagal membaca bytes file upload', [
+                'folder' => $folder,
+                'client_name' => $file->getClientOriginalName(),
+            ]);
+            throw new RuntimeException('Gagal membaca file foto yang diunggah.');
+        }
+
+        $tersimpan = Storage::disk('uploads')->put($path, $bytes);
+        if (! $tersimpan) {
+            Log::error('UploadService gagal menulis ke disk uploads', [
+                'path' => $path,
+                'root' => config('filesystems.disks.uploads.root'),
+            ]);
+            throw new RuntimeException('Gagal menyimpan foto ke penyimpanan server.');
+        }
 
         return $path;
     }
@@ -45,14 +63,15 @@ class UploadService
             return null;
         }
 
-        $data = @file_get_contents($file->getRealPath());
+        $realPath = $file->getRealPath();
+        $data = $realPath ? @file_get_contents($realPath) : false;
         $src = $data ? @imagecreatefromstring($data) : false;
         if (! $src) {
             return null;
         }
 
         if (function_exists('exif_read_data') && in_array(strtolower($file->getClientOriginalExtension()), ['jpg', 'jpeg'], true)) {
-            $exif = @exif_read_data($file->getRealPath());
+            $exif = @exif_read_data($realPath);
             $rot = match ($exif['Orientation'] ?? 1) {
                 3 => 180,
                 6 => -90,
@@ -60,7 +79,7 @@ class UploadService
                 default => 0,
             };
             if ($rot !== 0) {
-                $diputar = imagerotate($src, $rot, 0);
+                $diputar = @imagerotate($src, $rot, 0);
                 if ($diputar) {
                     $src = $diputar;
                 }
@@ -81,6 +100,6 @@ class UploadService
         imagejpeg($dst, null, 82);
         $out = ob_get_clean();
 
-        return $out ?: null;
+        return is_string($out) && $out !== '' ? $out : null;
     }
 }

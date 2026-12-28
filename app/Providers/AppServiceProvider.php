@@ -11,10 +11,15 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         // Disk untuk foto unggahan. Bisa diarahkan ke volume Storage lewat UPLOADS_PATH.
+        $configuredPath = config('lokastudio.uploads_path');
+        $envPath = $_ENV['UPLOADS_PATH'] ?? getenv('UPLOADS_PATH') ?: null;
+        $rawRoot = trim((string) ($configuredPath ?: $envPath ?: storage_path('app/uploads')));
+        $root = $rawRoot !== '' ? rtrim($rawRoot, '/\\') : storage_path('app/uploads');
+
         config(['filesystems.disks.uploads' => [
             'driver' => 'local',
-            'root' => config('lokastudio.uploads_path') ?: storage_path('app/uploads'),
-            'throw' => false,
+            'root' => $root,
+            'throw' => true,
             'visibility' => 'private',
         ]]);
     }

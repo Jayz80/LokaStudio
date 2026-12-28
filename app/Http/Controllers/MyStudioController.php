@@ -6,6 +6,8 @@ use App\Models\Category;
 use App\Models\Studio;
 use App\Services\UploadService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class MyStudioController extends Controller
 {
@@ -33,13 +35,29 @@ class MyStudioController extends Controller
     public function store(Request $r, UploadService $upload)
     {
         $data = $r->validate($this->rules(true), $this->pesan(), $this->nama());
+        $files = $r->file('fotos', []);
+        $savedPaths = [];
 
-        $studio = $r->user()->studios()->create($this->atribut($data) + [
-            'status' => config('lokastudio.verify_studios') ? 'menunggu' : 'aktif',
-        ]);
+        try {
+            $studio = DB::transaction(function () use ($r, $data, $upload, $files, &$savedPaths) {
+                $studio = $r->user()->studios()->create($this->atribut($data) + [
+                    'status' => config('lokastudio.verify_studios') ? 'menunggu' : 'aktif',
+                ]);
 
-        $dibuat = $this->simpanFotoBaru($studio, $upload, $r->file('fotos', []), 0);
-        $this->terapkanSampulBaru($studio, $dibuat, $r->input('sampul_baru'));
+                $dibuat = $this->simpanFotoBaru($studio, $upload, $files, 0, $savedPaths);
+                $this->terapkanSampulBaru($studio, $dibuat, $r->input('sampul_baru'));
+
+                return $studio;
+            });
+        } catch (Throwable $e) {
+            foreach ($savedPaths as $path) {
+                $upload->hapus($path);
+            }
+
+            return back()->withInput()->withErrors([
+                'fotos' => 'Gagal menyimpan foto ke server. Coba lagi atau periksa konfigurasi storage.',
+            ]);
+        }
 
         $pesan = $studio->status === 'aktif'
             ? 'Studio berhasil didaftarkan dan sudah tampil di LokaStudio.'
@@ -67,7 +85,8 @@ class MyStudioController extends Controller
 
         $hapus = collect($r->input('hapus_foto', []))->map(fn ($v) => (int) $v)->all();
         $sisa = $studio->photos()->whereNotIn('id', $hapus)->count();
-        $baru = count($r->file('fotos', []));
+        $files = $r->file('fotos', []);
+        $baru = count($files);
 
         if ($sisa + $baru < 1) {
             return back()->withInput()->withErrors(['fotos' => 'Studio harus punya minimal 1 foto.']);
@@ -76,19 +95,32 @@ class MyStudioController extends Controller
             return back()->withInput()->withErrors(['fotos' => 'Maksimal ' . config('lokastudio.max_photos') . ' foto per studio.']);
         }
 
-        $studio->update($this->atribut($data));
+        $savedPaths = [];
 
-        foreach ($studio->photos()->whereIn('id', $hapus)->get() as $foto) {
-            $upload->hapus($foto->path);
-            $foto->delete();
-        }
+        try {
+            DB::transaction(function () use ($r, $studio, $upload, $data, $hapus, $files, &$savedPaths) {
+                $studio->update($this->atribut($data));
 
-        $urutan = (int) $studio->photos()->max('sort_order') + 1;
-        $dibuat = $this->simpanFotoBaru($studio, $upload, $r->file('fotos', []), $urutan);
+                foreach ($studio->photos()->whereIn('id', $hapus)->get() as $foto) {
+                    $upload->hapus($foto->path);
+                    $foto->delete();
+                }
 
-        // Sampul: foto baru yang dipilih (urutan unggah) didahulukan, lalu foto lama yang dipilih.
-        if (! $this->terapkanSampulBaru($studio, $dibuat, $r->input('sampul_baru')) && $r->filled('sampul')) {
-            $this->jadikanSampul($studio, (int) $r->input('sampul'));
+                $urutan = (int) $studio->photos()->max('sort_order') + 1;
+                $dibuat = $this->simpanFotoBaru($studio, $upload, $files, $urutan, $savedPaths);
+
+                if (! $this->terapkanSampulBaru($studio, $dibuat, $r->input('sampul_baru')) && $r->filled('sampul')) {
+                    $this->jadikanSampul($studio, (int) $r->input('sampul'));
+                }
+            });
+        } catch (Throwable $e) {
+            foreach ($savedPaths as $path) {
+                $upload->hapus($path);
+            }
+
+            return back()->withInput()->withErrors([
+                'fotos' => 'Gagal menyimpan foto baru ke server. Perubahan foto dibatalkan.',
+            ]);
         }
 
         return redirect()->route('studio-saya.index')->with('status', 'Perubahan studio disimpan.');
@@ -108,12 +140,14 @@ class MyStudioController extends Controller
     }
 
     /** Simpan foto-foto baru berurutan dan kembalikan model-modelnya sesuai urutan unggah. */
-    private function simpanFotoBaru(Studio $studio, UploadService $upload, array $files, int $urutanAwal): array
+    private function simpanFotoBaru(Studio $studio, UploadService $upload, array $files, int $urutanAwal, array &$savedPaths = []): array
     {
         $dibuat = [];
         foreach ($files as $file) {
+            $path = $upload->simpanFoto($file, 'studios/' . $studio->id);
+            $savedPaths[] = $path;
             $dibuat[] = $studio->photos()->create([
-                'path' => $upload->simpanFoto($file, 'studios/' . $studio->id),
+                'path' => $path,
                 'sort_order' => $urutanAwal++,
             ]);
         }

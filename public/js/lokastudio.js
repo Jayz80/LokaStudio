@@ -117,8 +117,13 @@
   function ikon() {
     var css = $('link[href*="leaflet.css"]');
     if (!css || !window.L) { return; }
-    var base = css.href.replace('leaflet.css', 'images/');
-    L.Icon.Default.mergeOptions({ iconUrl: base + 'marker-icon.png', iconRetinaUrl: base + 'marker-icon-2x.png', shadowUrl: base + 'marker-shadow.png' });
+    var base = css.href.split('?')[0].replace('leaflet.css', 'images/');
+    L.Icon.Default.imagePath = base;
+    L.Icon.Default.mergeOptions({
+      iconUrl: 'marker-icon.png',
+      iconRetinaUrl: 'marker-icon-2x.png',
+      shadowUrl: 'marker-shadow.png'
+    });
   }
   function ubin(map) {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
@@ -160,8 +165,6 @@
   });
 
   /* ---------- unggah foto ---------- */
-  // Pilihan sampul dipakai bersama blok foto lama dan foto baru:
-  // sampulBaru = urutan foto baru yang dijadikan sampul (null = tidak ada, sampul tetap foto lama).
   var sampulBaru = null;
   var segarkanLama = function () {};
   var gambarBaru = function () {};
@@ -175,7 +178,7 @@
     function sisaTempat() { return max - fotoLamaAktif(); }
     function sampulIni(i) {
       if (sampulBaru !== null) { return sampulBaru === i; }
-      return fotoLamaAktif() === 0 && i === 0; // tanpa foto lama, foto baru pertama jadi sampul
+      return fotoLamaAktif() === 0 && i === 0;
     }
     function tambah(list) {
       Array.prototype.forEach.call(list, function (f) {
@@ -230,7 +233,6 @@
 
   $$('[data-existing]').forEach(function (wrap) {
     var coverInput = $('[data-cover-input]', wrap.parentNode);
-    // Tentukan sampul foto lama: pilihan eksplisit, kalau tidak ada atau ditandai hapus, foto aktif pertama.
     function segarkan() {
       var thumbs = $$('[data-thumb]', wrap), target = null;
       if (sampulBaru === null) {
@@ -299,7 +301,6 @@
         el.innerHTML = '<b>' + f.label + '</b><small>' + (dipilih ? 'dipilih' : f.note) + '</small>';
         track.appendChild(el);
       });
-      // jam terpilih yang tersembunyi di luar pita digeser ke area terlihat
       if (a !== null) {
         var sc = track.parentElement, akhir = track.querySelector('[data-hour="' + b + '"]'), awal = track.querySelector('[data-hour="' + a + '"]');
         if (akhir && akhir.offsetLeft + akhir.offsetWidth > sc.scrollLeft + sc.clientWidth - 8) { sc.scrollLeft = akhir.offsetLeft + akhir.offsetWidth - sc.clientWidth + 24; }
