@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -13,19 +14,20 @@ class UploadService
     private const MAKS_SISI = 1600;
 
     /**
-     * Simpan foto ke disk "uploads". Diperkecil dan dirapikan jika GD tersedia,
-     * kalau tidak, file asli disimpan apa adanya.
+     * Simpan foto ke Cloudinary jika env tersedia; fallback ke disk "uploads".
+     * Diperkecil dan dirapikan jika GD tersedia, kalau tidak, file asli dipakai.
      */
     public function simpanFoto(UploadedFile $file, string $folder): string
     {
         $bytes = $this->perkecil($file);
 
         if ($bytes !== null) {
-            $path = $folder . '/' . Str::random(20) . '.jpg';
+            $ext = 'jpg';
+            $filename = Str::random(20) . '.jpg';
         } else {
             $ext = strtolower($file->getClientOriginalExtension());
             $ext = in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? $ext : 'jpg';
-            $path = $folder . '/' . Str::random(20) . '.' . $ext;
+            $filename = Str::random(20) . '.' . $ext;
             $realPath = $file->getRealPath();
             $bytes = $realPath ? @file_get_contents($realPath) : false;
         }
@@ -38,6 +40,30 @@ class UploadService
             throw new RuntimeException('Gagal membaca file foto yang diunggah.');
         }
 
+        $cloudName = env('CLOUDINARY_CLOUD_NAME');
+        $uploadPreset = env('CLOUDINARY_UPLOAD_PRESET');
+
+        if (filled($cloudName) && filled($uploadPreset)) {
+            $cleanFolder = trim($folder, '/');
+            $response = Http::timeout(30)
+                ->attach('file', $bytes, $filename)
+                ->post("https://api.cloudinary.com/v1_1/{$cloudName}/image/upload", [
+                    'upload_preset' => $uploadPreset,
+                    'folder' => $cleanFolder !== '' ? "lokastudio/{$cleanFolder}" : 'lokastudio',
+                ]);
+
+            if ($response->successful() && filled($response->json('secure_url'))) {
+                return (string) $response->json('secure_url');
+            }
+
+            Log::warning('UploadService gagal upload ke Cloudinary, fallback ke disk', [
+                'folder' => $folder,
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
+        }
+
+        $path = ($folder !== '' ? trim($folder, '/') . '/' : '') . $filename;
         $tersimpan = Storage::disk('uploads')->put($path, $bytes);
         if (! $tersimpan) {
             Log::error('UploadService gagal menulis ke disk uploads', [
@@ -52,9 +78,15 @@ class UploadService
 
     public function hapus(?string $path): void
     {
-        if ($path && ! str_starts_with($path, 'demo/')) {
-            Storage::disk('uploads')->delete($path);
+        if (! $path || str_starts_with($path, 'demo/')) {
+            return;
         }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return;
+        }
+
+        Storage::disk('uploads')->delete($path);
     }
 
     private function perkecil(UploadedFile $file): ?string
