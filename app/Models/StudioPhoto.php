@@ -15,11 +15,17 @@ class StudioPhoto extends Model
 
     public function url(): string
     {
-        // Foto contoh disimpan di public/demo; foto unggahan lewat rute /uploads.
-        if (str_starts_with($this->path, 'demo/')) {
-            return asset($this->path);
+        $path = (string) $this->path;
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
         }
 
-        return route('uploads', ['path' => $this->path]);
+        // Foto contoh disimpan di public/demo; foto unggahan lewat rute /uploads.
+        if (str_starts_with($path, 'demo/')) {
+            return asset($path);
+        }
+
+        return route('uploads', ['path' => ltrim($path, '/')]);
     }
 }
