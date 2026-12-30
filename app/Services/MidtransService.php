@@ -49,19 +49,20 @@ class MidtransService
         $orderId = $booking->code . '-' . strtoupper(Str::random(4));
 
         try {
-            $j = $this->http()->post($this->url('/v2/charge'), [
+            $res = $this->http()->post($this->url('/v2/charge'), [
                 'payment_type' => 'qris',
                 'transaction_details' => ['order_id' => $orderId, 'gross_amount' => (int) $booking->total_price],
                 'qris' => ['acquirer' => 'gopay'],
-            ])->json();
+            ]);
+            $j = $res->json() ?? [];
         } catch (Throwable $e) {
             Log::warning('Midtrans: tidak bisa terhubung', ['pesan' => $e->getMessage()]);
             throw new BookingException('Tidak bisa terhubung ke layanan pembayaran. Coba lagi.');
         }
 
         if (! in_array((string) ($j['status_code'] ?? ''), ['200', '201'], true)) {
-            Log::warning('Midtrans: gagal membuat QRIS', ['pesan' => $j['status_message'] ?? null]);
-            throw new BookingException('QR belum bisa dibuat (' . ($j['status_message'] ?? 'kesalahan penyedia pembayaran') . ').');
+            Log::warning('Midtrans: gagal membuat QRIS', ['http' => $res->status(), 'isi' => Str::limit($res->body(), 300)]);
+            throw new BookingException('QR belum bisa dibuat (' . ($j['status_message'] ?? 'kesalahan penyedia pembayaran') . ', HTTP ' . $res->status() . ').');
         }
 
         $aksi = collect($j['actions'] ?? [])->pluck('url', 'name');
