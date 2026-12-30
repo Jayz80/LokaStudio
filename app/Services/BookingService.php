@@ -103,9 +103,11 @@ class BookingService
 
             if ($lunas) {
                 $b->loadMissing('studio', 'user');
+                // Di mode Midtrans dana masuk ke LokaStudio, jadi refund lewat admin.
+                $admin = config('lokastudio.payment_mode') === 'midtrans';
                 foreach ([
-                    $b->studio->owner_id => $b->user->name . ' membatalkan ' . $b->code . '. Urus pengembalian dana dengan penyewa.',
-                    $b->user_id => 'Pesanan ' . $b->code . ' dibatalkan. Hubungi penyedia untuk pengembalian dana.',
+                    $b->studio->owner_id => $b->user->name . ' membatalkan ' . $b->code . ($admin ? '. Pengembalian dana diurus admin LokaStudio.' : '. Urus pengembalian dana dengan penyewa.'),
+                    $b->user_id => 'Pesanan ' . $b->code . ' dibatalkan. Hubungi ' . ($admin ? 'admin LokaStudio' : 'penyedia') . ' untuk pengembalian dana.',
                 ] as $userId => $isi) {
                     AppNotification::create(['user_id' => $userId, 'title' => 'Pesanan dibatalkan', 'body' => $isi, 'link' => route('pesanan.show', $b, false)]);
                 }

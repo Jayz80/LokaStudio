@@ -6,6 +6,7 @@ use App\Exceptions\BookingException;
 use App\Models\Booking;
 use App\Models\Studio;
 use App\Services\BookingService;
+use App\Services\MidtransService;
 use Illuminate\Http\Request;
 
 class BookingController extends Controller
@@ -68,7 +69,7 @@ class BookingController extends Controller
         ]);
     }
 
-    public function batal(Request $r, Booking $booking, BookingService $service)
+    public function batal(Request $r, Booking $booking, BookingService $service, MidtransService $midtrans)
     {
         $this->milikPenyewa($r, $booking);
 
@@ -76,6 +77,10 @@ class BookingController extends Controller
             $service->batalkanPenyewa($booking);
         } catch (BookingException $e) {
             return back()->with('error', $e->getMessage());
+        }
+
+        if ($midtrans->aktif()) {
+            $midtrans->tutup($booking->refresh());
         }
 
         return back()->with('status', 'Pesanan dibatalkan. Jadwal sudah dilepas.');

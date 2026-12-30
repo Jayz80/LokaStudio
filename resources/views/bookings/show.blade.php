@@ -74,11 +74,7 @@
                             <button class="btn btn-primary btn-lg btn-block" type="submit">Simulasikan pembayaran berhasil</button>
                         </form>
                     @else
-                        <div class="qr-box">
-                            <x-ico name="ticket" class="ico-lg"/>
-                            <strong>@rp($booking->total_price)</strong>
-                            <span class="small muted">QR pembayaran akan tampil di sini.</span>
-                        </div>
+                        @include('bookings._qris')
                     @endif
                     <form method="POST" action="{{ route('pesanan.batal', $booking) }}" data-confirm="Jadwal yang kamu tahan akan dilepas dan bisa dipesan orang lain." data-confirm-label="Batalkan pesanan">
                         @csrf
@@ -96,7 +92,7 @@
                 @if ($sebagaiPenyewa)
                     <a class="btn btn-primary btn-block" target="_blank" rel="noopener" href="https://wa.me/{{ $wa }}?text={{ rawurlencode('Halo, saya pemesan ' . $booking->code . ' di LokaStudio.') }}"><x-ico name="chat"/> Hubungi penyedia lewat WhatsApp</a>
                     @if ($booking->start_at->isFuture())
-                        <form method="POST" action="{{ route('pesanan.batal', $booking) }}" data-confirm="Jadwal akan dilepas. Pengembalian dana diurus langsung dengan penyedia. {{ $s->cancellation_policy }}" data-confirm-label="Batalkan pesanan">
+                        <form method="POST" action="{{ route('pesanan.batal', $booking) }}" data-confirm="Jadwal akan dilepas. Pengembalian dana diurus {{ config('lokastudio.payment_mode') === 'midtrans' ? 'lewat admin LokaStudio' : 'langsung dengan penyedia' }}. {{ $s->cancellation_policy }}" data-confirm-label="Batalkan pesanan">
                             @csrf
                             <button class="btn btn-danger btn-block" type="submit">Batalkan pesanan</button>
                         </form>

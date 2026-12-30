@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\MyStudioController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
@@ -16,6 +17,8 @@ Route::get('/studio', [StudioController::class, 'index'])->name('studio.index');
 Route::get('/studio/{studio}', [StudioController::class, 'show'])->whereNumber('studio')->name('studio.show');
 Route::get('/studio/{studio}/jadwal', [StudioController::class, 'jadwal'])->whereNumber('studio')->name('studio.jadwal');
 Route::get('/studio/{studio}/harga', [StudioController::class, 'harga'])->whereNumber('studio')->name('studio.harga');
+
+Route::post('/webhook/midtrans', [MidtransController::class, 'webhook'])->name('midtrans.webhook');
 
 Route::get('/uploads/{path}', [UploadController::class, 'show'])->where('path', '.*')->name('uploads');
 
@@ -40,6 +43,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/pesanan', [BookingController::class, 'store'])->name('pesanan.store');
     Route::get('/pesanan/{booking}', [BookingController::class, 'show'])->name('pesanan.show');
     Route::get('/pesanan/{booking}/status', [BookingController::class, 'status'])->name('pesanan.status');
+    Route::get('/pesanan/{booking}/qris', [MidtransController::class, 'qris'])->middleware('throttle:60,1')->name('pesanan.qris');
     Route::post('/pesanan/{booking}/batal', [BookingController::class, 'batal'])->name('pesanan.batal');
     Route::post('/pesanan/{booking}/bayar-demo', [BookingController::class, 'bayarDemo'])->name('pesanan.bayar-demo');
 
